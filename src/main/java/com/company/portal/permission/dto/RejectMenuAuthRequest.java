@@ -1,0 +1,13 @@
+package com.company.portal.permission.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+@Schema(description = "관리자 반려 사유")
+public record RejectMenuAuthRequest(
+        @NotBlank
+        @Size(max = 500)
+        @Schema(description = "반려 사유", example = "담당 업무 확인 후 다시 신청해 주세요.")
+        String reason) {
+}

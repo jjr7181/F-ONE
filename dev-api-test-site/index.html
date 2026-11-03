@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>금융운영통합포탈 API 테스트</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="API 테스트 홈">
+        <span class="brand-mark">P</span>
+        <span>금융운영통합포탈 <small>개발 API 테스트</small></span>
+      </a>
+      <div class="top-actions">
+        <span id="api-status" class="status-pill status-pending">명세 불러오는 중</span>
+        <button id="reload-spec" class="button button-quiet" type="button">명세 새로고침</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <div class="section-label">연결 설정</div>
+        <label class="field-label" for="base-url">API 프록시 주소</label>
+        <div class="base-url-row">
+          <input id="base-url" type="url" value="http://localhost:3000/__backend" spellcheck="false">
+          <button id="connect-api" class="button button-primary button-small" type="button">연결</button>
+        </div>
+        <p class="hint">사이트의 로컬 프록시가 localhost:8080 백엔드에 연결합니다.</p>
+
+        <section class="auth-card" aria-labelledby="auth-title">
+          <div class="section-label">세션 인증</div>
+          <h2 id="auth-title">로그인</h2>
+          <label class="field-label" for="login-name">로그인 ID</label>
+          <input id="login-name" autocomplete="username">
+          <label class="field-label" for="login-password">비밀번호</label>
+          <input id="login-password" type="password" autocomplete="current-password">
+          <div class="button-row">
+            <button id="login" class="button button-primary" type="button">CSRF 발급 후 로그인</button>
+            <button id="logout" class="button button-quiet" type="button">로그아웃</button>
+          </div>
+          <div id="session-state" class="session-state">세션 상태 미확인</div>
+          <button id="check-me" class="link-button" type="button">현재 사용자 확인</button>
+          <p class="hint">세션 쿠키는 브라우저가 관리하며 화면에 표시하거나 저장하지 않습니다.</p>
+        </section>
+
+        <div class="section-label nav-label">API 탐색</div>
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input id="api-search" type="search" placeholder="경로 또는 기능 검색">
+        </label>
+        <nav id="tag-nav" class="tag-nav" aria-label="API 그룹"></nav>
+        <div class="side-footer">테스트 전용 · localhost 한정</div>
+      </aside>
+
+      <section class="content">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">LOCAL DEVELOPMENT CONSOLE</div>
+            <h1>API 테스트</h1>
+            <p id="spec-summary">백엔드 OpenAPI 명세를 연결합니다.</p>
+          </div>
+          <div class="heading-tools">
+            <label class="toggle"><input id="show-all" type="checkbox"><span>모든 API 표시</span></label>
+          </div>
+        </div>
+
+        <div class="notice">
+          <strong>개발 전용 도구입니다.</strong>
+          <span>요청은 설정한 API 서버로 직접 전송됩니다. SSO 티켓과 비밀정보를 URL·로그에 남기지 마세요. 메뉴 동기화·권한 승인·삭제 등의 변경 요청은 실제 로컬 DB에 반영될 수 있습니다.</span>
+        </div>
+
+        <div id="api-list" class="api-list" aria-live="polite"></div>
+        <section id="empty-state" class="empty-state" hidden>
+          <div class="empty-icon">⌕</div>
+          <h2>표시할 API가 없습니다</h2>
+          <p>검색어를 바꾸거나 명세를 새로고침하세요.</p>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>
