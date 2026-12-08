@@ -3,9 +3,11 @@ package com.company.portal.user.controller;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,8 +21,10 @@ import com.company.portal.common.response.ApiResponse;
 import com.company.portal.common.response.PageResponse;
 import com.company.portal.user.dto.CreateUserRequest;
 import com.company.portal.user.dto.UpdateUserRequest;
+import com.company.portal.user.dto.PasswordResetView;
 import com.company.portal.user.dto.UserView;
 import com.company.portal.user.service.UserService;
+import com.company.portal.user.service.PortalUserPrincipal;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -74,5 +78,26 @@ public class UserController {
             @PathVariable UUID userId,
             @Valid @RequestBody UpdateUserRequest request) {
         return ApiResponse.success("사용자 정보를 수정했습니다.", userService.updateUser(userId, request));
+    }
+
+    @PostMapping("/{userId}/password-reset")
+    @SecurityRequirement(name = "csrfToken")
+    @Operation(summary = "사용자 비밀번호 초기화", description = "임시 비밀번호를 한 번만 반환하고 대상 사용자의 기존 세션을 만료합니다.")
+    public ApiResponse<PasswordResetView> resetPassword(
+            @AuthenticationPrincipal PortalUserPrincipal principal,
+            @PathVariable UUID userId) {
+        return ApiResponse.success(
+            "임시 비밀번호를 발급했습니다.",
+            new PasswordResetView(userService.resetPassword(principal.userId(), userId)));
+    }
+
+    @DeleteMapping("/{userId}")
+    @SecurityRequirement(name = "csrfToken")
+    @Operation(summary = "사용자 비활성화", description = "이력과 참조 무결성을 보존하기 위해 계정을 비활성화합니다.")
+    public ApiResponse<UserView> deleteUser(
+            @AuthenticationPrincipal PortalUserPrincipal principal,
+            @PathVariable UUID userId) {
+        userService.deactivateUser(principal.userId(), userId);
+        return ApiResponse.success("사용자 계정을 비활성화했습니다.", userService.findUser(userId));
     }
 }

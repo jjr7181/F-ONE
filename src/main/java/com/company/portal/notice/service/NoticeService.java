@@ -25,14 +25,17 @@ public class NoticeService {
     private final NoticeRepository noticeRepository;
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final NoticeContentSanitizer contentSanitizer;
 
     public NoticeService(
             NoticeRepository noticeRepository,
             NotificationRepository notificationRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            NoticeContentSanitizer contentSanitizer) {
         this.noticeRepository = noticeRepository;
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
+        this.contentSanitizer = contentSanitizer;
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +66,7 @@ public class NoticeService {
     public NoticeView createNotice(UUID adminUserId, SaveNoticeRequest request) {
         NoticeEntity notice = noticeRepository.saveAndFlush(new NoticeEntity(
                 request.title(),
-                request.content(),
+                contentSanitizer.sanitize(request.content()),
                 Boolean.TRUE.equals(request.pinned()),
                 adminUserId));
         var activeUsers = userRepository.findAllByStatusOrderByDisplayNameAsc(UserStatus.ACTIVE);
@@ -80,7 +83,7 @@ public class NoticeService {
         if (notice.isDeleted()) {
             throw new ApiException(ErrorCode.NOTICE_NOT_FOUND);
         }
-        notice.update(request.title(), request.content(), request.pinned(), adminUserId);
+        notice.update(request.title(), contentSanitizer.sanitize(request.content()), request.pinned(), adminUserId);
         return NoticeView.from(notice);
     }
 

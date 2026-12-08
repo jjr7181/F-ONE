@@ -32,7 +32,7 @@ class MenuSnapshotValidatorTest {
                                 1,
                                 "Y")));
 
-        assertDoesNotThrow(() -> validator.validate("DISASTER", snapshot));
+        assertDoesNotThrow(() -> validator.validate(snapshot));
     }
 
     @Test
@@ -46,7 +46,7 @@ class MenuSnapshotValidatorTest {
 
         ApiException duplicateException = assertThrows(
                 ApiException.class,
-                () -> validator.validate("DISASTER", duplicate));
+                () -> validator.validate(duplicate));
         assertEquals(ErrorCode.INVALID_MENU_SNAPSHOT, duplicateException.errorCode());
 
         MenuMetadataSnapshot missingParent = new MenuMetadataSnapshot(
@@ -59,7 +59,7 @@ class MenuSnapshotValidatorTest {
                         "/child",
                         1,
                         "Y")));
-        assertThrows(ApiException.class, () -> validator.validate("DISASTER", missingParent));
+        assertThrows(ApiException.class, () -> validator.validate(missingParent));
     }
 
     @Test
@@ -70,7 +70,7 @@ class MenuSnapshotValidatorTest {
                 List.of(
                         new MenuMetadataItem("A", "B", "A", "/a", 1, "Y"),
                         new MenuMetadataItem("B", "A", "B", "/b", 2, "Y")));
-        assertThrows(ApiException.class, () -> validator.validate("DISASTER", cycle));
+        assertThrows(ApiException.class, () -> validator.validate(cycle));
 
         MenuMetadataSnapshot externalUrl = new MenuMetadataSnapshot(
                 "DISASTER",
@@ -82,6 +82,6 @@ class MenuSnapshotValidatorTest {
                         "https://attacker.example",
                         1,
                         "Y")));
-        assertThrows(ApiException.class, () -> validator.validate("DISASTER", externalUrl));
+        assertThrows(ApiException.class, () -> validator.validate(externalUrl));
     }
 }

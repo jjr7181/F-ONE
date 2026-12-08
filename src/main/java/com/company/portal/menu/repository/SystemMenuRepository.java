@@ -24,4 +24,6 @@ public interface SystemMenuRepository extends JpaRepository<SystemMenuEntity, UU
     Page<SystemMenuEntity> findAllBySystemId(String systemId, Pageable pageable);
 
     Optional<SystemMenuEntity> findBySystemIdAndMenuCode(String systemId, String menuCode);
+
+    List<SystemMenuEntity> findAllBySystemIdAndSynthetic(String systemId, boolean synthetic);
 }

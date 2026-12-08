@@ -40,4 +40,6 @@ public interface UserMenuAuthorizationRepository
     List<UserMenuAuthorizationEntity> findAllByUserIdAndActiveTrue(UUID userId);
 
     List<UserMenuAuthorizationEntity> findAllByUserIdOrderBySystemIdAscMenuCodeAsc(UUID userId);
+
+    List<UserMenuAuthorizationEntity> findAllBySystemIdAndMenuCode(String systemId, String menuCode);
 }

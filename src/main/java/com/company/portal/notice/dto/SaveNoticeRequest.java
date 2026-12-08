@@ -12,8 +12,8 @@ public record SaveNoticeRequest(
         String title,
 
         @NotBlank
-        @Size(max = 20000)
-        @Schema(description = "공지 본문", example = "서비스 점검이 예정되어 있습니다.")
+        @Size(max = 500000)
+        @Schema(description = "공지 본문 (서식 포함 HTML)", example = "<p>서비스 점검이 예정되어 있습니다.</p>")
         String content,
 
         @Schema(description = "상단 고정 여부", example = "false")

@@ -3,9 +3,11 @@ package com.company.portal.system.controller;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,7 +23,9 @@ import com.company.portal.menu.service.MenuQueryService;
 import com.company.portal.system.dto.CreateSystemRequest;
 import com.company.portal.system.dto.SystemView;
 import com.company.portal.system.dto.UpdateSystemRequest;
+import com.company.portal.system.service.SystemDeletionService;
 import com.company.portal.system.service.SystemService;
+import com.company.portal.user.service.PortalUserPrincipal;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -38,10 +42,15 @@ public class SystemController {
 
     private final SystemService systemService;
     private final MenuQueryService menuQueryService;
+    private final SystemDeletionService systemDeletionService;
 
-    public SystemController(SystemService systemService, MenuQueryService menuQueryService) {
+    public SystemController(
+            SystemService systemService,
+            MenuQueryService menuQueryService,
+            SystemDeletionService systemDeletionService) {
         this.systemService = systemService;
         this.menuQueryService = menuQueryService;
+        this.systemDeletionService = systemDeletionService;
     }
 
     @GetMapping
@@ -73,6 +82,16 @@ public class SystemController {
         return ApiResponse.success(
                 "업무 시스템 정보를 수정했습니다.",
                 systemService.updateSystem(systemId, request));
+    }
+
+    @DeleteMapping("/{systemId}")
+    @SecurityRequirement(name = "csrfToken")
+    @Operation(summary = "업무 시스템 삭제", description = "비활성화된 시스템과 연관된 메뉴, 권한, 신청, SSO 이력을 모두 물리 삭제합니다. 복구할 수 없습니다.")
+    public ApiResponse<Void> deleteSystem(
+            @AuthenticationPrincipal PortalUserPrincipal principal,
+            @PathVariable String systemId) {
+        systemDeletionService.deleteSystem(systemId, principal.userId());
+        return ApiResponse.success("업무 시스템을 삭제했습니다.", null);
     }
 
     @GetMapping("/{systemId}/menus")

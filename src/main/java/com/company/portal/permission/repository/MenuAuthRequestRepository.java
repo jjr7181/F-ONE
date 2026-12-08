@@ -18,6 +18,12 @@ import jakarta.persistence.LockModeType;
 
 public interface MenuAuthRequestRepository extends JpaRepository<MenuAuthRequestEntity, UUID> {
 
+    long countByUserId(UUID userId);
+
+    long countByStatus(MenuAuthRequestStatus status);
+
+    long countByUserIdAndStatus(UUID userId, MenuAuthRequestStatus status);
+
     boolean existsByUserIdAndSystemIdAndMenuCodeAndStatus(
             UUID userId,
             String systemId,
@@ -27,6 +33,8 @@ public interface MenuAuthRequestRepository extends JpaRepository<MenuAuthRequest
     Page<MenuAuthRequestEntity> findAllByUserIdOrderByRequestedAtDesc(
             UUID userId,
             Pageable pageable);
+
+        List<MenuAuthRequestEntity> findAllByUserIdOrderByRequestedAtDesc(UUID userId);
 
     Page<MenuAuthRequestEntity> findAllByStatusOrderByRequestedAtAsc(
             MenuAuthRequestStatus status,

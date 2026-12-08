@@ -28,6 +28,7 @@ import com.company.portal.permission.domain.MenuAuthRequestEntity;
 import com.company.portal.permission.domain.MenuAuthRequestStatus;
 import com.company.portal.permission.domain.UserMenuAuthorizationEntity;
 import com.company.portal.permission.dto.CreateMenuAuthRequest;
+import com.company.portal.permission.dto.CreateBatchMenuAuthRequest;
 import com.company.portal.permission.repository.MenuAuthRequestRepository;
 import com.company.portal.permission.repository.UserMenuAuthorizationRepository;
 import com.company.portal.system.domain.SystemEntity;
@@ -152,6 +153,69 @@ class MenuPermissionServiceTest {
         verify(requestRepository, never()).saveAndFlush(any());
     }
 
+    @Test
+    void batchRequestSavesAllValidatedMenusInOneOperation() {
+        UUID userId = UUID.randomUUID();
+        stubActiveRequestTarget(userId);
+        stubActiveRequestTargetForMenu("WORK_LIST");
+        when(authorizationRepository.existsByUserIdAndSystemIdAndMenuCodeAndActiveTrue(
+                userId, "DISASTER", "TRAINING_LIST")).thenReturn(false);
+        when(requestRepository.existsByUserIdAndSystemIdAndMenuCodeAndStatus(
+                userId, "DISASTER", "TRAINING_LIST", MenuAuthRequestStatus.PENDING)).thenReturn(false);
+        when(authorizationRepository.existsByUserIdAndSystemIdAndMenuCodeAndActiveTrue(
+                userId, "DISASTER", "WORK_LIST")).thenReturn(false);
+        when(requestRepository.existsByUserIdAndSystemIdAndMenuCodeAndStatus(
+                userId, "DISASTER", "WORK_LIST", MenuAuthRequestStatus.PENDING)).thenReturn(false);
+        when(requestRepository.saveAllAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = permissionService.requestMenus(
+                userId,
+                new CreateBatchMenuAuthRequest(
+                        "DISASTER",
+                        java.util.List.of("TRAINING_LIST", "WORK_LIST"),
+                        "업무상 필요"));
+
+        assertEquals(2, result.requestedCount());
+        verify(requestRepository).saveAllAndFlush(any());
+    }
+
+    @Test
+    void duplicateMenuCodeIsRejectedBeforePersistence() {
+        UUID userId = UUID.randomUUID();
+                when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(activeUser(userId)));
+        ApiException exception = assertThrows(
+                ApiException.class,
+                () -> permissionService.requestMenus(
+                        userId,
+                        new CreateBatchMenuAuthRequest(
+                                "DISASTER",
+                                java.util.List.of("TRAINING_LIST", "TRAINING_LIST"),
+                                null)));
+
+        assertEquals(ErrorCode.INVALID_REQUEST, exception.errorCode());
+        verify(requestRepository, never()).saveAllAndFlush(any());
+    }
+
+    @Test
+    void batchRequestValidatesEveryMenuBeforePersistence() {
+        UUID userId = UUID.randomUUID();
+        stubActiveRequestTarget(userId);
+        when(systemMenuRepository.findBySystemIdAndMenuCode("DISASTER", "UNKNOWN"))
+                .thenReturn(Optional.empty());
+
+        ApiException exception = assertThrows(
+                ApiException.class,
+                () -> permissionService.requestMenus(
+                        userId,
+                        new CreateBatchMenuAuthRequest(
+                                "DISASTER",
+                                java.util.List.of("TRAINING_LIST", "UNKNOWN"),
+                                null)));
+
+        assertEquals(ErrorCode.MENU_NOT_FOUND, exception.errorCode());
+        verify(requestRepository, never()).saveAllAndFlush(any());
+    }
+
     private void stubActiveRequestTarget(UUID userId) {
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(activeUser(userId)));
         when(systemService.getSystemEntity("DISASTER")).thenReturn(activeSystem());
@@ -168,6 +232,15 @@ class MenuPermissionServiceTest {
                         java.time.Instant.now())));
         when(portalMenuRepository.findBySystemIdAndMenuCode("DISASTER", "TRAINING_LIST"))
                 .thenReturn(Optional.of(new PortalMenuEntity("DISASTER", "TRAINING_LIST")));
+    }
+
+    private void stubActiveRequestTargetForMenu(String menuCode) {
+        when(systemMenuRepository.findBySystemIdAndMenuCode("DISASTER", menuCode))
+                .thenReturn(Optional.of(new SystemMenuEntity(
+                        "DISASTER", menuCode, null, menuCode, "/embed/" + menuCode.toLowerCase(),
+                        1, "Y", 1, java.time.Instant.now())));
+        when(portalMenuRepository.findBySystemIdAndMenuCode("DISASTER", menuCode))
+                .thenReturn(Optional.of(new PortalMenuEntity("DISASTER", menuCode)));
     }
 
     private UserEntity activeUser(UUID userId) {
@@ -187,6 +260,7 @@ class MenuPermissionServiceTest {
                 "https://disaster.example.com",
                 "https://disaster.example.com/embed",
                 "https://disaster.example.com/api/portal/auth",
+                true,
                 true);
     }
 }

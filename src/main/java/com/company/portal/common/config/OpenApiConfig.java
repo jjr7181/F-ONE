@@ -26,9 +26,9 @@ public class OpenApiConfig {
     OpenAPI portalOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("금융운영통합포탈 API")
+                        .title("F-ONE API")
                         .version("v1")
-                        .description("통합포탈 Backend API 명세"))
+                        .description("F-ONE 금융운영 업무 통합 포탈 Backend API 명세"))
                 .components(new Components()
                         .addSecuritySchemes("sessionCookie", new SecurityScheme()
                                 .type(SecurityScheme.Type.APIKEY)

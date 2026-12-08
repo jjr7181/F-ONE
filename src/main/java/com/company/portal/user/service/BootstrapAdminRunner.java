@@ -50,7 +50,7 @@ public class BootstrapAdminRunner implements ApplicationRunner {
                     "Both PORTAL_BOOTSTRAP_ADMIN_LOGIN and PORTAL_BOOTSTRAP_ADMIN_PASSWORD are required");
         }
         if (!loginId.matches("^[A-Za-z0-9._-]{3,100}$")
-                || password.length() < 12
+                || password.length() < 8
                 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalStateException("Bootstrap admin credentials do not meet the password policy");
         }

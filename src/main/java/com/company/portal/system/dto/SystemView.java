@@ -22,6 +22,8 @@ public record SystemView(
         String authApiUrl,
         @Schema(description = "사용 여부", example = "true")
         boolean enabled,
+        @Schema(description = "SSO(자동 로그인) 사용 여부", example = "true")
+        boolean ssoRequired,
         @Schema(description = "등록 일시")
         Instant createdAt,
         @Schema(description = "수정 일시")
@@ -36,6 +38,7 @@ public record SystemView(
                 system.getEmbeddedBaseUrl(),
                 system.getAuthApiUrl(),
                 system.isEnabled(),
+                system.isSsoRequired(),
                 system.getCreatedAt(),
                 system.getUpdatedAt());
     }

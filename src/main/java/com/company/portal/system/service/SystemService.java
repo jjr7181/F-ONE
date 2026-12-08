@@ -17,14 +17,17 @@ import com.company.portal.system.dto.CreateSystemRequest;
 import com.company.portal.system.dto.SystemView;
 import com.company.portal.system.dto.UpdateSystemRequest;
 import com.company.portal.system.repository.SystemRepository;
+import com.company.portal.user.service.AdminActionAuditService;
 
 @Service
 public class SystemService {
 
     private final SystemRepository systemRepository;
+    private final AdminActionAuditService auditService;
 
-    public SystemService(SystemRepository systemRepository) {
+    public SystemService(SystemRepository systemRepository, AdminActionAuditService auditService) {
         this.systemRepository = systemRepository;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -50,21 +53,25 @@ public class SystemService {
 
     @Transactional
     public SystemView createSystem(CreateSystemRequest request) {
-        validateUrls(request.baseUrl(), request.embeddedBaseUrl(), request.authApiUrl());
+        String baseUrl = normalizeUrl(request.baseUrl());
+        String embeddedBaseUrl = normalizeUrl(request.embeddedBaseUrl(), true);
         if (systemRepository.existsById(request.systemId())) {
             throw new ApiException(ErrorCode.SYSTEM_ALREADY_EXISTS);
         }
 
         SystemEntity system;
         try {
-            system = systemRepository.saveAndFlush(new SystemEntity(
+            system = new SystemEntity(
                     request.systemId(),
                     request.systemName(),
                     request.description(),
-                    request.baseUrl(),
-                    request.embeddedBaseUrl(),
-                    request.authApiUrl(),
-                    request.enabled() == null || request.enabled()));
+                    baseUrl,
+                    embeddedBaseUrl,
+                    null,
+                    request.enabled() == null || request.enabled(),
+                    request.ssoRequired() == null || request.ssoRequired());
+            system.setMenuApiPath(request.menuApiPath());
+            system = systemRepository.saveAndFlush(system);
         } catch (DataIntegrityViolationException exception) {
             if (hasConstraint(exception, "PK_TB_SYSTEM")) {
                 throw new ApiException(ErrorCode.SYSTEM_ALREADY_EXISTS);
@@ -79,25 +86,45 @@ public class SystemService {
         if (request.systemName() != null && !StringUtils.hasText(request.systemName())) {
             throw new ApiException(ErrorCode.INVALID_REQUEST);
         }
-        if (request.baseUrl() != null) {
-            validateUrl(request.baseUrl());
-        }
-        if (request.embeddedBaseUrl() != null) {
-            validateUrl(request.embeddedBaseUrl());
-        }
-        if (request.authApiUrl() != null) {
-            validateUrl(request.authApiUrl());
-        }
+        String baseUrl = request.baseUrl() == null ? null : normalizeUrl(request.baseUrl());
+        String embeddedBaseUrl = request.embeddedBaseUrl() == null
+                ? null
+                : normalizeUrl(request.embeddedBaseUrl(), true);
 
         SystemEntity system = getSystemEntity(systemId);
         system.update(
                 request.systemName(),
                 request.description(),
-                request.baseUrl(),
-                request.embeddedBaseUrl(),
-                request.authApiUrl(),
+                baseUrl,
+                embeddedBaseUrl,
+                null,
                 request.enabled());
         return SystemView.from(system);
+    }
+
+    /**
+     * Flips a system from SSO-not-required to SSO-required. Callers (the SSO
+     * activation flow) are responsible for verifying the activation conditions
+     * (admin role, system state, SSO test proof) before invoking this method;
+     * this method only performs the state transition itself.
+     */
+    @Transactional
+    public SystemView markSsoActivated(String systemId) {
+        SystemEntity system = getSystemEntity(systemId);
+        system.activateSso();
+        return SystemView.from(system);
+    }
+
+    /**
+     * Stores the menu-metadata API path to use for the system's menu synchronization.
+     * Used by the SSO activation flow to persist the admin-supplied path before the
+     * first real menu sync runs. Callers must have already verified the path with a
+     * successful menu-API connection test.
+     */
+    @Transactional
+    public void setMenuApiPath(String systemId, String menuApiPath) {
+        SystemEntity system = getSystemEntity(systemId);
+        system.setMenuApiPath(menuApiPath);
     }
 
     @Transactional(readOnly = true)
@@ -106,13 +133,22 @@ public class SystemService {
                 .orElseThrow(() -> new ApiException(ErrorCode.SYSTEM_NOT_FOUND));
     }
 
-    private void validateUrls(String... urls) {
-        for (String url : urls) {
-            validateUrl(url);
-        }
+    @Transactional(readOnly = true)
+    public boolean systemExists(String systemId) {
+        return systemRepository.existsById(systemId);
     }
 
-    private void validateUrl(String value) {
+    @Transactional(readOnly = true)
+    public boolean baseUrlExists(String normalizedKey) {
+        return systemRepository.findAll().stream()
+                .anyMatch(system -> normalizedKey.equals(SystemUrlKey.of(system.getBaseUrl())));
+    }
+
+    private String normalizeUrl(String value) {
+        return normalizeUrl(value, false);
+    }
+
+    private String normalizeUrl(String value, boolean allowPath) {
         URI uri;
         try {
             uri = URI.create(value);
@@ -122,7 +158,17 @@ public class SystemService {
         String scheme = uri.getScheme();
         if (uri.getHost() == null
                 || uri.getRawUserInfo() != null
-                || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+                || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))
+                || (!allowPath && uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))
+                || uri.getRawQuery() != null
+                || uri.getRawFragment() != null) {
+            throw new ApiException(ErrorCode.INVALID_SYSTEM_URL);
+        }
+        try {
+                String path = allowPath && uri.getRawPath() != null && !uri.getRawPath().isEmpty()
+                    ? uri.getRawPath() : "/";
+                return new URI(uri.getScheme() + "://" + uri.getRawAuthority() + path).toString();
+        } catch (java.net.URISyntaxException exception) {
             throw new ApiException(ErrorCode.INVALID_SYSTEM_URL);
         }
     }

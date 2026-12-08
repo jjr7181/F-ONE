@@ -16,8 +16,12 @@ public record MenuAuthRequestView(
         UUID userId,
         @Schema(description = "시스템 ID")
         String systemId,
+        @Schema(description = "시스템명", nullable = true)
+        String systemName,
         @Schema(description = "메뉴 코드")
         String menuCode,
+        @Schema(description = "메뉴명", nullable = true)
+        String menuName,
         @Schema(description = "신청 상태", example = "PENDING")
         MenuAuthRequestStatus status,
         @Schema(description = "신청 사유", nullable = true)
@@ -36,12 +40,20 @@ public record MenuAuthRequestView(
                 request.getRequestId(),
                 request.getUserId(),
                 request.getSystemId(),
+                null,
                 request.getMenuCode(),
+                null,
                 request.getStatus(),
                 request.getRequestMessage(),
                 request.getDecisionReason(),
                 request.getRequestedAt(),
                 request.getProcessedAt(),
                 request.getProcessedBy());
+    }
+
+    public MenuAuthRequestView withNames(String systemName, String menuName) {
+        return new MenuAuthRequestView(
+                requestId, userId, systemId, systemName, menuCode, menuName,
+                status, requestMessage, decisionReason, requestedAt, processedAt, processedBy);
     }
 }

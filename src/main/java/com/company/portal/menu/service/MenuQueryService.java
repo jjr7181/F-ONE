@@ -23,6 +23,7 @@ import com.company.portal.permission.domain.UserMenuAuthorizationEntity;
 import com.company.portal.permission.repository.MenuAuthRequestRepository;
 import com.company.portal.permission.repository.UserMenuAuthorizationRepository;
 import com.company.portal.system.domain.SystemEntity;
+import com.company.portal.system.dto.MySystemView;
 import com.company.portal.system.repository.SystemRepository;
 import com.company.portal.system.service.SystemService;
 
@@ -94,6 +95,17 @@ public class MenuQueryService {
                 .filter(java.util.Objects::nonNull)
                 .toList();
     }
+
+        @Transactional(readOnly = true)
+        public List<MySystemView> findUserSystems(UUID userId) {
+                return findUserMenus(userId).stream()
+                                .map(MenuView::systemId)
+                                .distinct()
+                                .map(systemRepository::findById)
+                                .flatMap(java.util.Optional::stream)
+                                .map(MySystemView::from)
+                                .toList();
+        }
 
     @Transactional(readOnly = true)
     public List<MenuView> findRequestableMenus(UUID userId) {

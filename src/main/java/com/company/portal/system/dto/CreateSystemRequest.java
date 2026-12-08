@@ -32,11 +32,13 @@ public record CreateSystemRequest(
         @Schema(description = "임베디드 화면 기본 URL", example = "https://disaster.example.com/embed")
         String embeddedBaseUrl,
 
-        @NotBlank
-        @Size(max = 2048)
-        @Schema(description = "하위 시스템 인증 연동 URL", example = "https://disaster.example.com/api/portal/auth")
-        String authApiUrl,
-
         @Schema(description = "사용 여부 (미입력 시 true)", example = "true", nullable = true)
-        Boolean enabled) {
+        Boolean enabled,
+
+        @Schema(description = "SSO(자동 로그인) 사용 여부 (미입력 시 true)", example = "true", nullable = true)
+        Boolean ssoRequired,
+
+        @Schema(description = "외부 메뉴 API 경로 (SSO 사용 시스템에서만 사용, 미입력 가능)",
+                example = "/api/portal/menus", nullable = true)
+        String menuApiPath) {
 }

@@ -23,6 +23,7 @@ import com.company.portal.user.domain.UserCredentialEntity;
 import com.company.portal.user.domain.UserEntity;
 import com.company.portal.user.domain.UserStatus;
 import com.company.portal.user.dto.CreateUserRequest;
+import com.company.portal.user.dto.ChangeMyPasswordRequest;
 import com.company.portal.user.dto.UpdateUserRequest;
 import com.company.portal.user.dto.UserView;
 import com.company.portal.user.repository.UserCredentialRepository;
@@ -39,16 +40,19 @@ public class UserService {
     private final UserCredentialRepository credentialRepository;
     private final PasswordEncoder passwordEncoder;
     private final SessionRegistry sessionRegistry;
+    private final AdminActionAuditService auditService;
 
     public UserService(
             UserRepository userRepository,
             UserCredentialRepository credentialRepository,
             PasswordEncoder passwordEncoder,
-            SessionRegistry sessionRegistry) {
+            SessionRegistry sessionRegistry,
+            AdminActionAuditService auditService) {
         this.userRepository = userRepository;
         this.credentialRepository = credentialRepository;
         this.passwordEncoder = passwordEncoder;
         this.sessionRegistry = sessionRegistry;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -113,6 +117,48 @@ public class UserService {
             expireSessionsAfterCommit(userId);
         }
         return UserView.from(user);
+    }
+
+    /**
+     * 관리자가 초기화할 때 항상 동일하게 부여하는 고정 임시 비밀번호.
+     * 사용자는 재설정 직후 반드시 본인 비밀번호로 다시 변경해야 한다.
+     */
+    static final String FIXED_TEMPORARY_PASSWORD = "hlihli1!";
+
+    @Transactional
+    public String resetPassword(UUID adminUserId, UUID userId) {
+        userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+        UserCredentialEntity credential = credentialRepository.findByUserId(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+        credential.changePassword(passwordEncoder.encode(FIXED_TEMPORARY_PASSWORD));
+        expireSessionsAfterCommit(userId);
+        auditService.record(adminUserId, "USER", userId.toString(), "PASSWORD_RESET");
+        return FIXED_TEMPORARY_PASSWORD;
+    }
+
+    @Transactional
+    public void deactivateUser(UUID adminUserId, UUID targetUserId) {
+        if (adminUserId.equals(targetUserId)) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST);
+        }
+        updateUser(targetUserId, new UpdateUserRequest(null, null, null, UserStatus.INACTIVE));
+        auditService.record(adminUserId, "USER", targetUserId.toString(), "USER_DEACTIVATED");
+    }
+
+    @Transactional
+    public void changePassword(UUID userId, ChangeMyPasswordRequest request) {
+        validatePasswordByteLength(request.newPassword());
+        if (request.currentPassword().equals(request.newPassword())) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST);
+        }
+        UserCredentialEntity credential = credentialRepository.findByUserId(userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+        if (!passwordEncoder.matches(request.currentPassword(), credential.getPasswordHash())) {
+            throw new ApiException(ErrorCode.AUTHENTICATION_FAILED);
+        }
+        credential.changePassword(passwordEncoder.encode(request.newPassword()));
+        expireSessionsAfterCommit(userId);
     }
 
     @Transactional(readOnly = true)

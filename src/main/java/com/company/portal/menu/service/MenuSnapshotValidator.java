@@ -19,9 +19,8 @@ public class MenuSnapshotValidator {
 
     private static final int MAX_MENU_COUNT = 10_000;
 
-    public void validate(String expectedSystemId, MenuMetadataSnapshot snapshot) {
+    public void validate(MenuMetadataSnapshot snapshot) {
         if (snapshot == null
-                || !expectedSystemId.equals(snapshot.systemId())
                 || snapshot.version() < 1
                 || snapshot.menus() == null
                 || snapshot.menus().size() > MAX_MENU_COUNT) {

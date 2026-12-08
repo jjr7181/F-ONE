@@ -27,8 +27,8 @@ public record CreateUserRequest(
         String email,
 
         @NotBlank
-        @Size(min = 12, max = 64)
-        @Schema(description = "최초 비밀번호 (12자 이상)", example = "StrongPassphrase1!", accessMode = Schema.AccessMode.WRITE_ONLY)
+        @Size(min = 8, max = 64)
+        @Schema(description = "최초 비밀번호 (8자 이상)", example = "StrongPassphrase1!", accessMode = Schema.AccessMode.WRITE_ONLY)
         String initialPassword,
 
         @Schema(description = "포탈 역할 (미입력 시 USER)", example = "USER", nullable = true)

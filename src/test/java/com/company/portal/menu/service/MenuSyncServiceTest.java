@@ -53,6 +53,7 @@ class MenuSyncServiceTest {
                 "https://disaster.example.com",
                 "https://disaster.example.com/embed",
                 "https://disaster.example.com/api/portal/auth",
+                true,
                 true));
         when(run.getSyncRunId()).thenReturn(runId);
         when(runService.start("DISASTER")).thenReturn(run);

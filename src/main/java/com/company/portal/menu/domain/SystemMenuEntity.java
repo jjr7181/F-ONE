@@ -48,6 +48,14 @@ public class SystemMenuEntity {
     @Column(name = "\"SOURCE_VERSION\"", nullable = false)
     private int sourceVersion;
 
+    /**
+     * True for a Backend-generated single-entry menu representing direct access to a
+     * SSO-not-required system (no external menu API involved). Distinguishes it from
+     * menus synchronized from an external system's real menu API.
+     */
+    @Column(name = "\"IS_SYNTHETIC\"", nullable = false)
+    private boolean synthetic;
+
     @Column(name = "\"LAST_SYNCED_AT\"", nullable = false)
     private Instant lastSyncedAt;
 
@@ -73,6 +81,19 @@ public class SystemMenuEntity {
         this.systemId = systemId;
         this.menuCode = menuCode;
         applySnapshot(parentCode, menuName, menuUrl, sortOrder, useYn, sourceVersion, syncedAt);
+    }
+
+    /**
+     * Creates the single synthetic menu entry for a SSO-not-required system: a
+     * root-level, always-active menu named after the system itself that plugs
+     * unchanged into the existing menu-based authorization model.
+     */
+    public static SystemMenuEntity createSynthetic(
+            String systemId, String menuCode, String menuName, String menuUrl, Instant now) {
+        SystemMenuEntity menu = new SystemMenuEntity(
+                systemId, menuCode, null, menuName, menuUrl, 0, "Y", 0, now);
+        menu.synthetic = true;
+        return menu;
     }
 
     public boolean applySnapshot(
@@ -169,5 +190,9 @@ public class SystemMenuEntity {
 
     public Instant getLastSyncedAt() {
         return lastSyncedAt;
+    }
+
+    public boolean isSynthetic() {
+        return synthetic;
     }
 }

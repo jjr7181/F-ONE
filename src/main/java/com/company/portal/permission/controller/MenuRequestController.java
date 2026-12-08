@@ -21,6 +21,8 @@ import com.company.portal.common.response.PageResponse;
 import com.company.portal.menu.dto.MenuView;
 import com.company.portal.menu.service.MenuQueryService;
 import com.company.portal.permission.dto.CreateMenuAuthRequest;
+import com.company.portal.permission.dto.CreateBatchMenuAuthRequest;
+import com.company.portal.permission.dto.BatchMenuAuthRequestView;
 import com.company.portal.permission.dto.MenuAuthRequestView;
 import com.company.portal.permission.service.MenuPermissionService;
 import com.company.portal.user.service.PortalUserPrincipal;
@@ -71,6 +73,18 @@ public class MenuRequestController {
                 "메뉴 권한을 신청했습니다.",
                 permissionService.requestMenu(principal.userId(), request));
     }
+
+        @PostMapping("/batch")
+        @ResponseStatus(HttpStatus.CREATED)
+        @SecurityRequirement(name = "csrfToken")
+        @Operation(summary = "메뉴 권한 일괄 신청", description = "검증에 성공한 여러 메뉴 권한을 하나의 트랜잭션으로 신청합니다.")
+        public ApiResponse<BatchMenuAuthRequestView> createBatchRequest(
+                        @AuthenticationPrincipal PortalUserPrincipal principal,
+                        @Valid @RequestBody CreateBatchMenuAuthRequest request) {
+                return ApiResponse.success(
+                                "메뉴 권한을 일괄 신청했습니다.",
+                                permissionService.requestMenus(principal.userId(), request));
+        }
 
     @GetMapping("/me")
     @Operation(summary = "내 메뉴 권한 신청 이력 조회", description = "현재 사용자의 신청·승인·반려·취소·회수 이력을 조회합니다.")

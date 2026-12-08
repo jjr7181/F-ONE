@@ -27,8 +27,6 @@ import com.company.portal.permission.controller.AdminMenuPermissionController;
 import com.company.portal.permission.controller.MenuRequestController;
 import com.company.portal.sso.controller.SsoTicketController;
 import com.company.portal.system.controller.SystemController;
-import com.company.portal.system.controller.SystemIntegrationCredentialController;
-import com.company.portal.system.controller.UserSystemAccountController;
 import com.company.portal.user.controller.UserController;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,8 +39,6 @@ class OpenApiCoverageTest {
             CsrfController.class,
             UserController.class,
             SystemController.class,
-            SystemIntegrationCredentialController.class,
-            UserSystemAccountController.class,
             MenuController.class,
             MenuSyncController.class,
             MyMenuController.class,

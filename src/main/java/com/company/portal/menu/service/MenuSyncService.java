@@ -48,7 +48,7 @@ public class MenuSyncService {
 
         try {
             MenuMetadataSnapshot snapshot = metadataClient.fetchSnapshot(system);
-            snapshotValidator.validate(systemId, snapshot);
+            snapshotValidator.validate(snapshot);
             MenuSyncCounts counts = snapshotApplier.apply(systemId, snapshot);
             return runService.succeed(run.getSyncRunId(), snapshot.menus().size(), counts);
         } catch (ApiException exception) {

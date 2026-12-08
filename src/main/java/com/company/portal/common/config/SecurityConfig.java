@@ -108,8 +108,7 @@ public class SecurityConfig {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(csrfTokenRepository)
-                        .ignoringRequestMatchers("/api/v1/sso/tickets/exchange"))
+                        .csrfTokenRepository(csrfTokenRepository))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                         .maximumSessions(-1)
@@ -129,8 +128,6 @@ public class SecurityConfig {
                                 "/api/v1/auth/csrf")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
-                        .permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/sso/tickets/exchange")
                         .permitAll()
                         .requestMatchers("/api/v1/users/**")
                         .hasRole("ADMIN")

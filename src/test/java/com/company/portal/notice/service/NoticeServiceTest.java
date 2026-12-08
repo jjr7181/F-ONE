@@ -37,8 +37,9 @@ class NoticeServiceTest {
     private final NoticeRepository noticeRepository = mock(NoticeRepository.class);
     private final NotificationRepository notificationRepository = mock(NotificationRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final NoticeContentSanitizer contentSanitizer = new NoticeContentSanitizer();
     private final NoticeService service =
-            new NoticeService(noticeRepository, notificationRepository, userRepository);
+            new NoticeService(noticeRepository, notificationRepository, userRepository, contentSanitizer);
 
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})

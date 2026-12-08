@@ -21,10 +21,6 @@ public record UpdateSystemRequest(
         @Schema(description = "변경할 임베디드 화면 기본 URL", nullable = true)
         String embeddedBaseUrl,
 
-        @Size(max = 2048)
-        @Schema(description = "변경할 인증 연동 URL", nullable = true)
-        String authApiUrl,
-
         @Schema(description = "시스템 사용 여부 변경", example = "false", nullable = true)
         Boolean enabled) {
 }

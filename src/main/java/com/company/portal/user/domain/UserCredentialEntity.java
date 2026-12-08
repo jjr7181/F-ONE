@@ -68,4 +68,9 @@ public class UserCredentialEntity {
     public String getPasswordHash() {
         return passwordHash;
     }
+
+    public void changePassword(String encodedPassword) {
+        passwordHash = encodedPassword;
+        passwordUpdatedAt = Instant.now();
+    }
 }

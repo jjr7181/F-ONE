@@ -1,6 +1,6 @@
-# 금융운영통합포탈 백엔드
+# F-ONE Backend
 
-Spring Boot 기반 금융운영통합포탈 API 서버입니다. 사용자 인증과 관리, 시스템 및 메뉴 관리, 메뉴 권한 신청·승인, 하위 시스템 SSO 티켓, 공지사항과 알림 기능을 제공합니다.
+Spring Boot 기반 F-ONE 금융운영 업무 통합 포탈 API 서버입니다. 사용자 인증과 관리, 시스템 및 메뉴 관리, 메뉴 권한 신청·승인, 하위 시스템 SSO handoff, 공지사항과 알림 기능을 제공합니다.
 
 ## 기술 구성
 
@@ -16,7 +16,6 @@ Spring Boot 기반 금융운영통합포탈 API 서버입니다. 사용자 인�
 - JDK 21 이상
 - PostgreSQL 서버와 `portal_db` 데이터베이스
 - DB 접속 계정 및 비밀번호
-- `PORTAL_ACCOUNT_ENCRYPTION_KEY`에 사용할 지속 보관 암호화 키
 
 DB 계정에는 애플리케이션이 사용하는 `public` 스키마와 Flyway 마이그레이션에 필요한 권한이 있어야 합니다.
 
@@ -28,22 +27,13 @@ DB 계정에는 애플리케이션이 사용하는 `public` 스키마와 Flyway 
 export DB_URL='jdbc:postgresql://localhost:5432/portal_db'
 export DB_USERNAME='portal_app'
 export DB_PASSWORD='<portal_app의 실제 PostgreSQL 비밀번호>'
-export PORTAL_ACCOUNT_ENCRYPTION_KEY='<기존에 사용 중인 지속 보관 Base64 키>'
 export CORS_ALLOWED_ORIGINS='http://localhost:3000'
 export SESSION_COOKIE_SECURE='false'
+export FONE_SSO_SHARED_SECRET='<동일한 32자 이상 서버 간 연동 비밀값>'
+export SPRING_PROFILES_ACTIVE='local'
 ```
 
-`DB_PASSWORD`와 `PORTAL_ACCOUNT_ENCRYPTION_KEY`는 애플리케이션 실행에 필요합니다. `DB_URL`과 `DB_USERNAME`을 지정하지 않으면 각각 `jdbc:postgresql://localhost:5432/portal_db`, `portal_app`을 사용합니다. 셸에서 `export`한 변수는 해당 터미널과 그 자식 프로세스에만 적용되므로, 반드시 같은 터미널에서 실행하세요.
-
-### 암호화 키 주의사항
-
-`PORTAL_ACCOUNT_ENCRYPTION_KEY`는 시스템 연동 비밀정보와 사용자별 하위 시스템 계정 비밀정보를 암호화·복호화하는 키입니다. 기존 데이터가 있다면 이를 암호화한 **동일한 키**를 재사용해야 합니다. 다른 키로 바꾸면 기존 암호문을 복호화할 수 없습니다. 기존 키를 확인할 수 없는 경우 임의의 새 키로 실행하기 전에 데이터 보유 여부와 복구 방침을 확인하세요.
-
-새 개발 환경에서만 새 키를 생성하고, 생성한 키는 비밀 저장소 등에 안전하게 보관하세요. 예를 들어 다음 명령은 키를 화면에 출력하므로, 실행 전에 출력값을 안전하게 저장할 준비를 하세요.
-
-```sh
-openssl rand -base64 32
-```
+`DB_PASSWORD`가 필요합니다. `DB_URL`과 `DB_USERNAME` 기본값은 각각 `jdbc:postgresql://localhost:5432/portal_db`, `portal_app`입니다. 외부 시스템 연동(메뉴 API 호출, 시스템 연동 테스트, SSO handoff)의 HTTP/loopback/사설 IP 허용 여부는 `ExternalIntegrationNetworkPolicy` 컴포넌트가 `local` 프로필 활성화 여부를 기준으로 단일하게 판단합니다(`prod`가 함께 활성화되면 운영 정책이 적용되어 거부됩니다). SSO 공유 비밀값은 `FONE_SSO_SHARED_SECRET`으로 F-ONE과 외부 Backend에만 동일하게 설정하고, 브라우저 코드에 포함하지 마세요. 운영에서 승인이 필요한 내부망 대상은 `EXTERNAL_INTEGRATION_APPROVED_INTERNAL_TARGETS`(콤마로 구분한 `host:port` 목록)로 명시적으로 등록해야 합니다. 이 개발용 설정은 운영에서 사용하지 마세요. 셸 변수는 해당 터미널의 자식 프로세스에만 전달됩니다.
 
 ### 로컬 쿠키 설정
 
@@ -82,16 +72,16 @@ API 경로는 `/api/v1`을 기준으로 합니다. 전체 경로, 요청·응답
 - 사용자·시스템 관리: 관리자 전용 사용자 및 하위 시스템 관리
 - 메뉴 동기화: 등록된 하위 시스템에서 메뉴 메타데이터 조회 및 동기화
 - 메뉴 권한: 권한 신청, 관리자 승인·반려 및 권한 회수
-- 하위 시스템 SSO: 권한 검증 후 단회용 티켓 발급 및 서버 간 교환
+- 하위 시스템 SSO: 메뉴 권한 검증 후 서버 간 사번 전달 및 단회 handoff code로 외부 세션 연결
 - 공지사항·알림: 공지 게시 및 사용자 알림 조회·읽음 처리
 
-브라우저 기반 세션 API는 세션 쿠키와 CSRF 토큰을 사용합니다. 하위 시스템 간 SSO 티켓 교환은 시스템별 HMAC 서명으로 인증합니다. 티켓은 URL이나 로그에 기록하지 마세요.
+브라우저 기반 세션 API는 세션 쿠키와 CSRF 토큰을 사용합니다. SSO handoff는 F-ONE Backend가 권한 확인 후 외부 Backend에 사번을 전달하고, 외부 시스템의 단회 연결 code를 iframe 브라우저 세션으로 연결합니다. 외부 시스템 계정 및 역할은 해당 시스템에서 검증합니다. 메뉴 API는 내부망/방화벽의 F-ONE Backend source-IP allowlist로 보호합니다. 운영에서는 backend egress IP를 고정하고 외부 시스템 방화벽에 등록하세요.
 
 자세한 연동 규격:
 
 - [메뉴 메타데이터 동기화](./docs/menu-metadata-integration.md)
 - [메뉴 권한 신청 및 승인](./docs/menu-permissions.md)
-- [SSO 티켓 연동](./docs/sso-ticket-integration.md)
+- [SSO handoff 연동](./docs/sso-handoff-integration.md)
 - [공지사항 및 알림](./docs/notice-notification.md)
 
 ## 테스트

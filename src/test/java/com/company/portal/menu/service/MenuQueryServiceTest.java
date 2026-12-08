@@ -137,6 +137,7 @@ class MenuQueryServiceTest {
                 "https://disaster.example.com",
                 "https://disaster.example.com/embed",
                 "https://disaster.example.com/api/portal/auth",
+                true,
                 true);
     }
 }

@@ -13,30 +13,25 @@ import org.springframework.web.client.RestClient;
 
 import com.company.portal.common.exception.ApiException;
 import com.company.portal.common.exception.ErrorCode;
-import com.company.portal.common.security.HmacRequestSigner;
 import com.company.portal.menu.dto.MenuMetadataSnapshot;
 import com.company.portal.system.domain.SystemEntity;
-import com.company.portal.system.service.SystemIntegrationCredentialService;
-import com.company.portal.system.service.SystemIntegrationCredentialService.SigningCredential;
+import com.company.portal.system.service.ExternalIntegrationNetworkPolicy;
 
 import java.net.http.HttpClient;
 
 @Component
 public class RestClientMenuMetadataClient implements MenuMetadataClient {
 
-    private static final String MENU_METADATA_PATH = "/api/portal/menus";
     private static final Set<String> LOOPBACK_HOSTS = Set.of("localhost", "127.0.0.1", "::1", "[::1]");
 
     private final RestClient restClient;
-    private final SystemIntegrationCredentialService credentialService;
-    private final HmacRequestSigner requestSigner;
+    private final ExternalIntegrationNetworkPolicy networkPolicy;
 
     public RestClientMenuMetadataClient(
             RestClient.Builder builder,
-            SystemIntegrationCredentialService credentialService,
-            HmacRequestSigner requestSigner,
             @Value("${portal.menu-sync.connect-timeout-ms:3000}") long connectTimeoutMs,
-            @Value("${portal.menu-sync.read-timeout-ms:10000}") long readTimeoutMs) {
+            @Value("${portal.menu-sync.read-timeout-ms:10000}") long readTimeoutMs,
+            ExternalIntegrationNetworkPolicy networkPolicy) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(connectTimeoutMs))
                 .build();
@@ -44,34 +39,24 @@ public class RestClientMenuMetadataClient implements MenuMetadataClient {
         requestFactory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
 
         this.restClient = builder.requestFactory(requestFactory).build();
-        this.credentialService = credentialService;
-        this.requestSigner = requestSigner;
+        this.networkPolicy = networkPolicy;
     }
 
     @Override
     public MenuMetadataSnapshot fetchSnapshot(SystemEntity system) {
-        URI requestUri = URI.create(system.getBaseUrl()).resolve(MENU_METADATA_PATH);
+        String menuApiPath = system.getMenuApiPath();
+        String path = (menuApiPath == null || menuApiPath.isBlank()) ? MENU_METADATA_PATH : menuApiPath;
+        URI requestUri = URI.create(system.getBaseUrl()).resolve(path);
         String scheme = requestUri.getScheme();
         String host = requestUri.getHost();
         if (!"https".equalsIgnoreCase(scheme)
-                && (host == null || !LOOPBACK_HOSTS.contains(host.toLowerCase(Locale.ROOT)))) {
+            && !(networkPolicy.isLocalDevelopment() && host != null
+                && LOOPBACK_HOSTS.contains(host.toLowerCase(Locale.ROOT)))) {
             throw new ApiException(ErrorCode.INSECURE_MENU_ENDPOINT);
         }
 
-        SigningCredential credential = credentialService.getSigningCredential(system.getSystemId());
-        HmacRequestSigner.SignatureHeaders signature = requestSigner.sign(
-                credential.apiKeyId(),
-                credential.apiSecret(),
-                "GET",
-                requestUri,
-                new byte[0]);
-
         return restClient.get()
                 .uri(requestUri)
-                .header("X-Portal-API-Key", signature.apiKeyId())
-                .header("X-Portal-Timestamp", signature.timestamp())
-                .header("X-Portal-Nonce", signature.nonce())
-                .header("X-Portal-Signature", signature.signature())
                 .header(HttpHeaders.ACCEPT, "application/json")
                 .retrieve()
                 .body(MenuMetadataSnapshot.class);

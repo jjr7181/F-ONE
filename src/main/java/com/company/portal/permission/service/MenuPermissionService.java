@@ -1,6 +1,7 @@
 package com.company.portal.permission.service;
 
 import java.util.List;
+import java.util.HashSet;
 import java.util.UUID;
 
 import org.hibernate.exception.ConstraintViolationException;
@@ -22,8 +23,11 @@ import com.company.portal.permission.domain.MenuAuthRequestEntity;
 import com.company.portal.permission.domain.MenuAuthRequestStatus;
 import com.company.portal.permission.domain.UserMenuAuthorizationEntity;
 import com.company.portal.permission.dto.CreateMenuAuthRequest;
+import com.company.portal.permission.dto.CreateBatchMenuAuthRequest;
+import com.company.portal.permission.dto.BatchMenuAuthRequestView;
 import com.company.portal.permission.dto.MenuAuthRequestView;
 import com.company.portal.permission.dto.UserMenuAuthorizationView;
+import com.company.portal.permission.dto.MyMenuAccessView;
 import com.company.portal.permission.repository.MenuAuthRequestRepository;
 import com.company.portal.permission.repository.UserMenuAuthorizationRepository;
 import com.company.portal.system.domain.SystemEntity;
@@ -35,6 +39,9 @@ import com.company.portal.user.service.UserService;
 
 @Service
 public class MenuPermissionService {
+
+    private record MenuKey(String systemId, String menuCode) {
+    }
 
     private final MenuAuthRequestRepository requestRepository;
     private final UserMenuAuthorizationRepository authorizationRepository;
@@ -94,12 +101,56 @@ public class MenuPermissionService {
         }
     }
 
+    @Transactional
+    public BatchMenuAuthRequestView requestMenus(UUID userId, CreateBatchMenuAuthRequest request) {
+        ensureActiveUser(userId);
+        if (new HashSet<>(request.menuCodes()).size() != request.menuCodes().size()) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST);
+        }
+
+        for (String menuCode : request.menuCodes()) {
+            ensureRequestableMenu(request.systemId(), menuCode);
+            if (authorizationRepository.existsByUserIdAndSystemIdAndMenuCodeAndActiveTrue(
+                    userId, request.systemId(), menuCode)) {
+                throw new ApiException(ErrorCode.MENU_AUTHORIZATION_ALREADY_ACTIVE);
+            }
+            if (requestRepository.existsByUserIdAndSystemIdAndMenuCodeAndStatus(
+                    userId,
+                    request.systemId(),
+                    menuCode,
+                    MenuAuthRequestStatus.PENDING)) {
+                throw new ApiException(ErrorCode.MENU_AUTH_REQUEST_ALREADY_PENDING);
+            }
+        }
+
+        try {
+            List<MenuAuthRequestEntity> entities = request.menuCodes().stream()
+                    .map(menuCode -> new MenuAuthRequestEntity(
+                            userId,
+                            request.systemId(),
+                            menuCode,
+                            request.requestMessage()))
+                    .toList();
+            List<MenuAuthRequestEntity> saved = requestRepository.saveAllAndFlush(entities);
+            return new BatchMenuAuthRequestView(
+                    request.systemId(),
+                    saved.size(),
+                    saved.stream().map(MenuAuthRequestView::from).toList());
+        } catch (DataIntegrityViolationException exception) {
+            if (hasConstraint(exception, "UK_TB_MENU_AUTH_REQUEST_PENDING")) {
+                throw new ApiException(ErrorCode.MENU_AUTH_REQUEST_ALREADY_PENDING);
+            }
+            throw exception;
+        }
+    }
+
     @Transactional(readOnly = true)
     public Page<MenuAuthRequestView> findMyRequests(UUID userId, int page, int size) {
         return requestRepository.findAllByUserIdOrderByRequestedAtDesc(
                         userId,
                         PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "requestedAt")))
-                .map(MenuAuthRequestView::from);
+                .map(MenuAuthRequestView::from)
+                .map(this::withNames);
     }
 
     @Transactional
@@ -121,7 +172,23 @@ public class MenuPermissionService {
         return requestRepository.findAllByStatusOrderByRequestedAtAsc(
                         status,
                         PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "requestedAt")))
-                .map(MenuAuthRequestView::from);
+                .map(MenuAuthRequestView::from)
+                .map(this::withNames);
+    }
+
+    private MenuAuthRequestView withNames(MenuAuthRequestView view) {
+        String systemName = systemService.systemExists(view.systemId())
+                ? systemService.getSystemEntity(view.systemId()).getSystemName()
+                : null;
+        String menuName = portalMenuRepository
+                .findBySystemIdAndMenuCode(view.systemId(), view.menuCode())
+                .map(menu -> menu.getDisplayName())
+                .filter(name -> name != null && !name.isBlank())
+                .or(() -> systemMenuRepository
+                        .findBySystemIdAndMenuCode(view.systemId(), view.menuCode())
+                        .map(menu -> menu.getMenuName()))
+                .orElse(null);
+        return view.withNames(systemName, menuName);
     }
 
     @Transactional
@@ -171,13 +238,64 @@ public class MenuPermissionService {
 
     @Transactional(readOnly = true)
     public List<UserMenuAuthorizationView> findUserAuthorizations(UUID userId) {
-        userRepository.findByIdForUpdate(userId)
+        userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
         return authorizationRepository.findAllByUserIdOrderBySystemIdAscMenuCodeAsc(userId)
                 .stream()
                 .map(UserMenuAuthorizationView::from)
                 .toList();
     }
+
+            @Transactional(readOnly = true)
+            public List<MyMenuAccessView> findMyMenuAccess(UUID userId) {
+            List<MenuAuthRequestEntity> requests = requestRepository
+                .findAllByUserIdOrderByRequestedAtDesc(userId);
+            List<UserMenuAuthorizationEntity> authorizations = authorizationRepository
+                .findAllByUserIdOrderBySystemIdAscMenuCodeAsc(userId);
+
+            java.util.Map<MenuKey, MenuAuthRequestEntity> latestRequests = new java.util.LinkedHashMap<>();
+            for (MenuAuthRequestEntity request : requests) {
+                latestRequests.putIfAbsent(
+                        new MenuKey(request.getSystemId(), request.getMenuCode()),
+                    request);
+            }
+            java.util.Map<MenuKey, UserMenuAuthorizationEntity> byAuthorization = new java.util.LinkedHashMap<>();
+            for (UserMenuAuthorizationEntity authorization : authorizations) {
+                byAuthorization.put(
+                        new MenuKey(authorization.getSystemId(), authorization.getMenuCode()),
+                    authorization);
+            }
+
+            java.util.Set<MenuKey> keys = new java.util.LinkedHashSet<>(latestRequests.keySet());
+            keys.addAll(byAuthorization.keySet());
+            return keys.stream().map(key -> {
+                String systemId = key.systemId();
+                String menuCode = key.menuCode();
+                SystemEntity system = systemService.getSystemEntity(systemId);
+                SystemMenuEntity menu = systemMenuRepository
+                    .findBySystemIdAndMenuCode(systemId, menuCode)
+                    .orElse(null);
+                MenuAuthRequestEntity request = latestRequests.get(key);
+                UserMenuAuthorizationEntity authorization = byAuthorization.get(key);
+                String status = authorization != null && authorization.isActive()
+                    ? "APPROVED"
+                    : authorization != null && !authorization.isActive()
+                        ? "REVOKED"
+                        : request == null ? "UNKNOWN" : request.getStatus().name();
+                return new MyMenuAccessView(
+                    systemId,
+                    system.getSystemName(),
+                    menuCode,
+                    menu == null ? menuCode : menu.getMenuName(),
+                    menu == null ? "" : menu.getMenuUrl(),
+                    status,
+                    request == null ? null : request.getRequestedAt(),
+                    authorization != null && authorization.isActive()
+                        ? authorization.getGrantedAt()
+                        : request == null ? null : request.getProcessedAt(),
+                    request == null ? null : request.getDecisionReason());
+            }).toList();
+            }
 
     @Transactional
     public UserMenuAuthorizationView revokeAuthorization(

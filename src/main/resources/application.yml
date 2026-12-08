@@ -37,6 +37,14 @@ portal:
     fixed-delay-ms: ${MENU_SYNC_FIXED_DELAY_MS:3600000}
     connect-timeout-ms: ${MENU_SYNC_CONNECT_TIMEOUT_MS:3000}
     read-timeout-ms: ${MENU_SYNC_READ_TIMEOUT_MS:10000}
+  sso:
+    handoff:
+      shared-secret: ${FONE_SSO_SHARED_SECRET:}
+  external-integration:
+    # Comma-separated host:port entries explicitly approved for private/loopback
+    # access outside local/dev (e.g. an approved internal system). Empty by
+    # default: production rejects loopback/private targets unless listed here.
+    approved-internal-targets: ${EXTERNAL_INTEGRATION_APPROVED_INTERNAL_TARGETS:}
   bootstrap:
     admin-login: ${PORTAL_BOOTSTRAP_ADMIN_LOGIN:}
     admin-password: ${PORTAL_BOOTSTRAP_ADMIN_PASSWORD:}
@@ -46,7 +54,6 @@ portal:
     cookie:
       secure: ${SESSION_COOKIE_SECURE:true}
       same-site: ${SESSION_COOKIE_SAME_SITE:Lax}
-    account-encryption-key: ${PORTAL_ACCOUNT_ENCRYPTION_KEY:}
 
 springdoc:
   swagger-ui:
